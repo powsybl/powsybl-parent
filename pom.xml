@@ -288,10 +288,6 @@
                     <artifactId>central-publishing-maven-plugin</artifactId>
                     <version>${central-publishing-maven-plugin.version}</version>
                     <extensions>true</extensions>
-                    <configuration>
-                        <publishingServerId>central</publishingServerId>
-                        <deploymentName>${project.artifactId}_v${project.version}</deploymentName>
-                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -385,11 +381,24 @@
         </profile>
         <profile>
             <id>release</id>
+            <properties>
+                <!--
+                    Use the top-level project of the reactor (the root module of the released repository)
+                    and not ${project.artifactId}, which is evaluated in each module: the publication is
+                    done by the last module of the reactor, which would give its own name to the deployment.
+                    Can be overridden with -Dcentral.deploymentName=... if needed.
+                -->
+                <central.deploymentName>${session.topLevelProject.artifactId}_v${session.topLevelProject.version}</central.deploymentName>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <deploymentName>${central.deploymentName}</deploymentName>
+                        </configuration>
                     </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
