@@ -1,0 +1,67 @@
+// Sets jib.to.image for powsybl-parent-ws, sourced by its build-helper bsh-property execution
+String useJibDefaultName =
+    session.getUserProperties().getProperty(
+        "powsybl.docker.useJibDefaultName",
+        project.getProperties().getProperty(
+            "powsybl.docker.useJibDefaultName",
+            "false"
+        )
+    );
+String image =
+    session.getUserProperties().getProperty(
+        "image",
+        project.getProperties().getProperty("image")
+    );
+String jibtoimage =
+    session.getUserProperties().getProperty(
+        "jib.to.image",
+        project.getProperties().getProperty("jib.to.image")
+    );
+String registry =
+    session.getUserProperties().getProperty(
+        "powsybl.docker.registry",
+        project.getProperties().getProperty("powsybl.docker.registry")
+    );
+String imageVersion =
+    session.getUserProperties().getProperty(
+        "powsybl.docker.imageVersion",
+        project.getProperties().getProperty("powsybl.docker.imageVersion")
+    );
+String keepSnapshotVersion =
+    session.getUserProperties().getProperty(
+        "powsybl.docker.keepSnapshotVersion",
+        project.getProperties().getProperty("powsybl.docker.keepSnapshotVersion", "false")
+    );
+String finalName;
+if ("false".equals(useJibDefaultName) @and null == image @and null == jibtoimage) {
+    String name;
+    String keepArtifactName =
+        session.getUserProperties().getProperty("powsybl.docker.keepArtifactName",
+        project.getProperties().getProperty("powsybl.docker.keepArtifactName",
+        "false"));
+    if ("false".equals(keepArtifactName)) {
+        name = project.artifactId.replaceFirst("-","/");
+    } else {
+        name = project.artifactId; //the default
+    }
+    if (imageVersion != null @and !imageVersion.trim().isEmpty()) {
+        name = name + ":" + imageVersion.trim();
+    } else if (!"false".equals(keepSnapshotVersion) @or !project.version.endsWith("-SNAPSHOT")) {
+        name = name + ":" + project.version;
+    }
+    // Add registry if provided
+    if (registry != null @and registry.trim().length() > 0) {
+        String normalizedRegistry = registry.trim();
+        if (normalizedRegistry.endsWith("/")) {
+            normalizedRegistry = normalizedRegistry.substring(0, normalizedRegistry.length() - 1);
+        }
+        name = normalizedRegistry + "/" + name;
+    }
+    print("Setting jib.to.image to " + name);
+    finalName = name;
+} else {
+    // we have to set this to something otherwise we get an exception
+    print("Not setting jib.to.image because powsybl.docker.useJibDefaultName or jib.to.image or image is set.");
+    finalName = jibtoimage;
+}
+jib.to.image = finalName;
