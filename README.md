@@ -52,6 +52,7 @@ Additionally, a powsybl-parent-ws using spring and jib is available. It provides
 - -Dpowsybl.docker.install : install the image to the docker daemon (requires a docker daemon). This has the advantage of not storing the base image everytime and saves a lot of disk space (hundreds of MBs depending on the image)
 - -Dpowsybl.docker.deploy : deploy the docker image to a docker registry
 - default configuration mimicking spring-boot-starter-parent for default plugins (maven-compiler-plugin, maven-resource-plugin)
+- git properties are added to the image as labels for traceability
 
 #### OpenAPI usage
 
