@@ -1,0 +1,144 @@
+// Sets jib.base.image.digest (digest of jib.from.image) for powsybl-parent-ws, sourced by its build-helper bsh-property execution.
+// The value is empty if the digest cannot be resolved, so that a registry problem does not break the build.
+// Registry credentials are optional and only used when the registry answers with 401 (jib.from.auth.username / jib.from.auth.password).
+import java.util.regex.*;
+
+String prop(String key) {
+    return session.getUserProperties().getProperty(key, project.getProperties().getProperty(key));
+}
+
+String ref = prop("jib.from.image");
+String user = prop("jib.from.auth.username");
+String password = prop("jib.from.auth.password");
+String basic = user == null ? null : "Basic " + Base64.getEncoder().encodeToString((user + ":" + (password == null ? "" : password)).getBytes("UTF-8"));
+String accept = "application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json";
+
+// Calls go through the HttpURLConnection class: BeanShell reflection cannot access the JDK implementation classes
+void setHeader(HttpURLConnection conn, String name, String value) {
+    HttpURLConnection.class.getMethod("setRequestProperty", new Class[] {String.class, String.class}).invoke(conn, new Object[] {name, value});
+}
+
+int getStatus(HttpURLConnection conn) {
+    return HttpURLConnection.class.getMethod("getResponseCode", new Class[0]).invoke(conn, new Object[0]);
+}
+
+String getHeader(HttpURLConnection conn, String name) {
+    return HttpURLConnection.class.getMethod("getHeaderField", new Class[] {String.class}).invoke(conn, new Object[] {name});
+}
+
+InputStream getBody(HttpURLConnection conn) {
+    return URLConnection.class.getMethod("getInputStream", new Class[0]).invoke(conn, new Object[0]);
+}
+
+String resolveDigest() {
+    for (String scheme : new String[] {"http", "https"}) {
+        String proxy = System.getenv(scheme + "_proxy");
+        if (proxy == null) {
+            proxy = System.getenv(scheme.toUpperCase() + "_PROXY");
+        }
+        if (proxy != null && !proxy.isEmpty() && System.getProperty(scheme + ".proxyHost") == null) {
+            URL proxyUrl = new URL(proxy.contains("://") ? proxy : "http://" + proxy);
+            int proxyPort = proxyUrl.getPort() == -1 ? proxyUrl.getDefaultPort() : proxyUrl.getPort();
+            System.setProperty(scheme + ".proxyHost", proxyUrl.getHost());
+            System.setProperty(scheme + ".proxyPort", String.valueOf(proxyPort));
+        }
+    }
+    String noProxy = System.getenv("no_proxy");
+    if (noProxy == null) {
+        noProxy = System.getenv("NO_PROXY");
+    }
+    if (noProxy != null && !noProxy.isEmpty() && System.getProperty("http.nonProxyHosts") == null) {
+        List hosts = new ArrayList();
+        for (String host : noProxy.split(",")) {
+            host = host.trim();
+            if (host.startsWith(".")) {
+                host = "*" + host;
+            }
+            if (!host.isEmpty()) {
+                hosts.add(host);
+            }
+        }
+        System.setProperty("http.nonProxyHosts", String.join("|", hosts));
+    }
+
+    String registry = "docker.io";
+    String repo = ref;
+    int slash = ref.indexOf('/');
+    if (slash > 0 && ref.substring(0, slash).matches(".*[.:].*|localhost")) {
+        registry = ref.substring(0, slash);
+        repo = ref.substring(slash + 1);
+    }
+    if (registry.equals("docker.io")) {
+        registry = "registry-1.docker.io";
+        if (!repo.contains("/")) {
+            repo = "library/" + repo;
+        }
+    }
+
+    String reference = "latest";
+    int at = repo.indexOf('@');
+    if (at >= 0) {
+        reference = repo.substring(at + 1);
+        repo = repo.substring(0, at);
+    }
+    int colon = repo.lastIndexOf(':');
+    if (colon > repo.lastIndexOf('/')) {
+        if (at < 0) {
+            reference = repo.substring(colon + 1);
+        }
+        repo = repo.substring(0, colon);
+    }
+
+    HttpURLConnection call(String url, String auth) {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        setHeader(conn, "Accept", accept);
+        if (auth != null) {
+            setHeader(conn, "Authorization", auth);
+        }
+        return conn;
+    }
+
+    String read(HttpURLConnection conn) {
+        return new Scanner(getBody(conn)).useDelimiter("\\A").next();
+    }
+
+    String url = "https://" + registry + "/v2/" + repo + "/manifests/" + reference;
+    HttpURLConnection conn = call(url, null);
+    if (getStatus(conn) == 401) {
+        String challenge = getHeader(conn, "WWW-Authenticate");
+        String auth = basic;
+        if (challenge.startsWith("Bearer")) {
+            Map params = new HashMap();
+            Matcher m = Pattern.compile("(\\w+)=\"([^\"]*)\"").matcher(challenge);
+            while (m.find()) {
+                params.put(m.group(1), m.group(2));
+            }
+            String tokenUrl = params.get("realm") + "?service=" + URLEncoder.encode(params.get("service"), "UTF-8") + "&scope=" + URLEncoder.encode(params.get("scope"), "UTF-8");
+            Matcher t = Pattern.compile("\"(?:access_)?token\"\\s*:\\s*\"([^\"]+)\"").matcher(read(call(tokenUrl, basic)));
+            t.find();
+            auth = "Bearer " + t.group(1);
+        }
+        conn = call(url, auth);
+    }
+    if (getStatus(conn) != 200) {
+        throw new RuntimeException("Failed to fetch digest of " + ref + ": HTTP " + getStatus(conn));
+    }
+    String digest = getHeader(conn, "Docker-Content-Digest");
+    return digest;
+}
+
+String digestValue = "";
+if (ref == null @or ref.trim().isEmpty() @or ref.startsWith("docker://") @or ref.startsWith("tar://") @or ref.startsWith("registry://")) {
+    print("Not setting jib.base.image.digest: unsupported or missing jib.from.image " + ref);
+} else {
+    try {
+        String resolved = resolveDigest();
+        if (resolved != null) {
+            digestValue = resolved;
+        }
+        print("Setting jib.base.image.digest to " + digestValue);
+    } catch (Exception e) {
+        print("Could not resolve digest of " + ref + ": " + e);
+    }
+}
+jib.base.image.digest = digestValue;

@@ -113,7 +113,7 @@
                                     <version>${powsybl-build-tools.version}</version>
                                     <type>jar</type>
                                     <outputDirectory>${project.build.directory}/configs</outputDirectory>
-                                    <includes>powsybl-build-tools/jib-image-name.bsh</includes>
+                                    <includes>powsybl-build-tools/jib-image-name.bsh,powsybl-build-tools/jib-base-image-digest.bsh</includes>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>
@@ -124,6 +124,18 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>build-helper-maven-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <id>jib-base-image-digest</id>
+                        <goals>
+                            <goal>bsh-property</goal>
+                        </goals>
+                        <configuration>
+                            <properties>
+                                <property>jib.base.image.digest</property>
+                            </properties>
+                            <source>source("${project.build.directory}/configs/powsybl-build-tools/jib-base-image-digest.bsh");</source>
+                        </configuration>
+                    </execution>
                     <execution>
                     <goals>
                         <goal>bsh-property</goal>
@@ -184,6 +196,11 @@
                         <from>
                             <image>${jib.from.image}</image>
                         </from>
+                        <container>
+                            <labels>
+                                <base.image.digest>${jib.base.image.digest}</base.image.digest>
+                            </labels>
+                        </container>
                     </configuration>
                 </plugin>
 
