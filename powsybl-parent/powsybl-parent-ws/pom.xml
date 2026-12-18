@@ -25,12 +25,8 @@
 
     <properties>
         <maven.jib.version>3.4.4</maven.jib.version>
-        <maven.spring-boot.version>3.5.11</maven.spring-boot.version>
-        <!--
-          For simplicity, we keep git-commit-id in sync with springboot
-          to behave like spring-boot-starter-parent
-        -->
-        <maven.git-commit-id.version>8.0.2</maven.git-commit-id.version>
+        <maven.spring-boot.version>4.0.10</maven.spring-boot.version>
+        <maven.git-commit-id.version>9.0.2</maven.git-commit-id.version> <!-- springboot compatibility spring-boot-dependencies.pom -->
 
         <jib.from.image>powsybl/java:3.0.0</jib.from.image>
 
@@ -54,13 +50,13 @@
         <git-id.failOnUnableToExtractRepoInfo>false</git-id.failOnUnableToExtractRepoInfo>
 
         <!-- for liquibase plugin -->
-        <liquibase.version>4.31.1</liquibase.version>
-        <validation-api.version>3.0.2</validation-api.version>
+        <liquibase.version>5.0.4</liquibase.version> <!-- springboot compatibility spring-boot-dependencies.pom -->
+        <validation-api.version>3.1.1</validation-api.version> <!-- springboot compatibility hibernate jakarta persistance target -->
         <liquibase-diff.outputFile>src/main/resources/db/changelog/changesets/changelog_${maven.build.timestamp}.xml</liquibase-diff.outputFile>
         <liquibase.username>sa</liquibase.username>
         <liquibase.databaseDriver>org.h2.Driver</liquibase.databaseDriver>
         <liquibase.databaseUrl>jdbc:h2:./target/dummyDB</liquibase.databaseUrl>
-        <liquibase.referenceDatabaseUrl>hibernate:spring:${liquibase-hibernate-package}?dialect=org.hibernate.dialect.PostgreSQLDialect&amp;hibernate.physical_naming_strategy=org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy&amp;hibernate.implicit_naming_strategy=org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy</liquibase.referenceDatabaseUrl>
+        <liquibase.referenceDatabaseUrl>hibernate:spring:${liquibase-hibernate-package}?dialect=org.hibernate.dialect.PostgreSQLDialect&amp;hibernate.physical_naming_strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl&amp;hibernate.implicit_naming_strategy=org.springframework.boot.hibernate.SpringImplicitNamingStrategy</liquibase.referenceDatabaseUrl>
         <liquibase.referenceDatabaseDriver>liquibase.ext.hibernate.database.connection.HibernateDriver</liquibase.referenceDatabaseDriver>
         <liquibase-hibernate-package>PROPERTY_TO_BE_DEFINED_IN_PROJECTS</liquibase-hibernate-package>
     </properties>
@@ -196,7 +192,7 @@ jib.to.image = finalName;
                 <dependencies>
                     <dependency>
                         <groupId>org.liquibase.ext</groupId>
-                        <artifactId>liquibase-hibernate6</artifactId>
+                        <artifactId>liquibase-hibernate7</artifactId> <!-- springboot compatibility artifact hibernateX -->
                         <version>${liquibase.version}</version>
                     </dependency>
                     <dependency>
