@@ -14,7 +14,7 @@
 
     <groupId>com.powsybl</groupId>
     <artifactId>powsybl</artifactId>
-    <version>32-SNAPSHOT</version>
+    <version>32</version>
     <packaging>pom</packaging>
 
     <name>Powsybl</name>
